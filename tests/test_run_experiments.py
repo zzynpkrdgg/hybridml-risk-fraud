@@ -7,21 +7,6 @@ import config
 from tests.conftest import make_credit_df
 
 
-@pytest.fixture(scope="module")
-def quick_credit_run(tmp_path_factory):
-    root = tmp_path_factory.mktemp("run")
-    mp = pytest.MonkeyPatch()
-    for name in ("RAW_DIR", "MODELS_DIR", "RESULTS_DIR", "FIGURES_DIR"):
-        (root / name).mkdir()
-        mp.setattr(config, name, root / name)
-    X, y = make_credit_df(n=1500, seed=1)
-    pd.concat([y, X], axis=1).to_csv(root / "RAW_DIR" / "cs-training.csv")
-    from src.run_experiments import run
-    run("credit", quick=True)
-    yield root
-    mp.undo()
-
-
 def test_quick_run_creates_outputs(quick_credit_run):
     r = quick_credit_run
     m = pd.read_csv(r / "RESULTS_DIR" / "metrics_credit.csv")

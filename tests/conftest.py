@@ -2,6 +2,8 @@ import numpy as np
 import pandas as pd
 import pytest
 
+import config
+
 from config import CREDIT_FEATURES, FRAUD_FEATURES
 
 
@@ -45,3 +47,20 @@ def credit_df():
 @pytest.fixture
 def fraud_df():
     return make_fraud_df()
+
+
+@pytest.fixture(scope="session")
+def quick_credit_run(tmp_path_factory):
+    root = tmp_path_factory.mktemp("run")
+    mp = pytest.MonkeyPatch()
+    for name in ("RAW_DIR", "MODELS_DIR", "RESULTS_DIR", "FIGURES_DIR"):
+        (root / name).mkdir()
+        mp.setattr(config, name, root / name)
+    X, y = make_credit_df(n=1500, seed=1)
+    pd.concat([y, X], axis=1).to_csv(root / "RAW_DIR" / "cs-training.csv")
+    from src.run_experiments import run
+    run("credit", quick=True)
+    yield root
+    mp.undo()
+
+
