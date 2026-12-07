@@ -68,7 +68,7 @@ def suggest_params(name, trial):
             p["subsample_freq"] = 1
         return p
     if name == "mlp":
-        return {"hidden_layer_sizes": s.suggest_categorical("hidden_layer_sizes", [(64,), (128,), (64, 32), (128, 64)]),
+        return {"hidden_layer_sizes": tuple(int(h) for h in s.suggest_categorical("hidden_layer_sizes", ["64", "128", "64-32", "128-64"]).split("-")),
                 "alpha": s.suggest_float("alpha", 1e-5, 1e-2, log=True),
                 "learning_rate_init": s.suggest_float("learning_rate_init", 1e-4, 1e-2, log=True)}
     raise ValueError(name)

@@ -43,3 +43,11 @@ def test_paired_diff_zero_for_identical():
     y, p = _scores()
     d, lo, hi = paired_bootstrap_diff(y, p, p, 0.5, 0.5, "pr_auc", n=100)
     assert d == 0 and lo == 0 and hi == 0
+
+
+def test_bootstrap_all_matches_single():
+    from src.evaluate import bootstrap_all
+    y, p = _scores()
+    out = bootstrap_all(y, p, {"f1": 0.5, "cost": 0.3}, n=50, c_fn=5, c_fp=1)
+    assert np.allclose(out["cost"]["recall"], bootstrap_ci(y, p, 0.3, "recall", n=50, c_fn=5, c_fp=1))
+    assert np.allclose(out["f1"]["roc_auc"], bootstrap_ci(y, p, 0.5, "roc_auc", n=50, c_fn=5, c_fp=1))

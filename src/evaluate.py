@@ -55,3 +55,28 @@ def paired_bootstrap_diff(y, proba_a, proba_b, thr_a, thr_b, metric, n=1000, c_f
     d = [_metric(y[i], pb[i], thr_b, metric, _sub(c_fn, i), c_fp) - _metric(y[i], pa[i], thr_a, metric, _sub(c_fn, i), c_fp)
          for i in _resamples(y, n, seed)]
     return float(np.mean(d)), float(np.percentile(d, 2.5)), float(np.percentile(d, 97.5))
+
+
+def bootstrap_all(y, proba, thresholds, n=1000, c_fn=1, c_fp=1, seed=0):
+    """Tüm metrikler ve birden çok eşik için tek bootstrap turu.
+
+    thresholds: {"f1": t1, "cost": t2} -> {"f1": {metric: (mean, lo, hi)}, ...}
+    """
+    y, proba = np.asarray(y), np.asarray(proba)
+    c_fn = np.asarray(c_fn, dtype=float)
+    vals = {k: {m: [] for m in METRICS} for k in thresholds}
+    for i in _resamples(y, n, seed):
+        yi, pi = y[i], proba[i]
+        auc, ap = roc_auc_score(yi, pi), average_precision_score(yi, pi)
+        for k, t in thresholds.items():
+            pred = (pi >= t).astype(int)
+            v = vals[k]
+            v["roc_auc"].append(auc)
+            v["pr_auc"].append(ap)
+            v["f1"].append(f1_score(yi, pred, zero_division=0))
+            v["precision"].append(precision_score(yi, pred, zero_division=0))
+            v["recall"].append(recall_score(yi, pred, zero_division=0))
+            v["error_rate"].append(float((pred != yi).mean()))
+            v["total_cost"].append(total_cost(yi, pred, _sub(c_fn, i), c_fp))
+    return {k: {m: (float(np.mean(a)), float(np.percentile(a, 2.5)), float(np.percentile(a, 97.5))) for m, a in d.items()}
+            for k, d in vals.items()}
