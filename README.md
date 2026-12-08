@@ -30,8 +30,11 @@ pip install -r requirements.txt
 pytest -q                                              # testler (~3 dk)
 python -m src.run_experiments --dataset credit --quick # hızlı deneme (birkaç dk)
 python -m src.run_experiments --dataset all            # tam deney (saatler sürebilir)
-streamlit run app/streamlit_app.py                     # uygulama
+python -m streamlit run app/streamlit_app.py           # uygulama
 ```
+
+> Komutları **`.venv` etkinken** çalıştırın. Windows'ta etkinleştirmeden: `.venv\Scripts\python -m streamlit run app/streamlit_app.py`.
+> Genel Python ile açılırsa farklı pandas sürümü kayıtlı modelleri yükleyemez (`StringDtype` hatası).
 
 Tam deney `models/`, `results/` (CSV + LaTeX tablolar) ve `figures/` (300 dpi PNG) üretir.
 Uygulama yalnızca bu kayıtları okur; eğitim yapmaz.
