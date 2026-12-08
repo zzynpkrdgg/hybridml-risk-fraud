@@ -35,3 +35,10 @@ def test_tune_returns_dict(credit_df):
     X, y = credit_df
     params = tune("credit", "logreg", "hybrid", X, y, n_trials=2, timeout=60, n_clusters=3)
     assert isinstance(params, dict) and "C" in params
+
+
+def test_subsample_stratified_when_positives_exceed_max_rows(credit_df):
+    X, y = credit_df  # ~%10+ positive
+    Xs, ys = subsample(X, y, max_rows=int(y.sum()) // 2)
+    assert len(Xs) == int(y.sum()) // 2
+    assert 0 < ys.mean() < 1 and abs(ys.mean() - y.mean()) <= 0.05

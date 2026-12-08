@@ -92,6 +92,10 @@ def subsample(X, y, max_rows=20000, random_state=RS):
         return X, y
     pos = y.index[y == 1]
     neg = y.index[y == 0]
+    if len(pos) >= max_rows:  # pozitifler tek başına sınırı aşıyorsa sınıf oranını koruyan tabakalı örneklem
+        from sklearn.model_selection import train_test_split
+        Xs, _, ys, _ = train_test_split(X, y, train_size=max_rows, stratify=y, random_state=random_state)
+        return Xs, ys
     n_neg = max(max_rows - len(pos), 0)
     rng = np.random.default_rng(random_state)
     keep = pos.append(pd.Index(rng.choice(neg, n_neg, replace=False)))
