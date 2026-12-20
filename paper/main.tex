@@ -1,0 +1,161 @@
+\documentclass[conference]{IEEEtran}
+\usepackage{graphicx,booktabs,amsmath,url,cite}
+\graphicspath{{../figures/}}
+
+\begin{document}
+
+\title{Unsupervised Anomaly Signals for Credit Risk and Fraud Detection: A Hybrid Machine Learning Study with Cost-Sensitive Decisions}
+
+\author{\IEEEauthorblockN{Zeynep [Soyad]}
+\IEEEauthorblockA{[Bölüm], [Üniversite]\\ [e-posta]}}
+
+\maketitle
+
+\begin{abstract}
+Credit default and card fraud are usually modelled by separate supervised classifiers trained on labelled history. We study whether unsupervised anomaly signals---an Isolation Forest score and K-Means cluster distance---improve these classifiers when appended as features, and whether they carry useful information on their own. On the Give Me Some Credit (150,000 applicants) and ULB Credit Card Fraud (284,807 transactions) datasets we compare eight tuned classifiers (Logistic Regression, KNN, SVM, Decision Tree, Random Forest, XGBoost, LightGBM, MLP) with and without hybrid features, choose decision thresholds by financial cost rather than F1, and report 95\% bootstrap confidence intervals and paired differences. On credit data the hybrid features change PR-AUC by less than 0.01 for strong models (best PR-AUC 0.396, ROC-AUC 0.865) and the difference is significant only for SVM (worse) and MLP (slightly better). In contrast, the anomaly score alone is a strong early-warning signal: the 2\% most anomalous test applicants default at 50.1\% versus 6.7\% overall, a 7.5-fold risk. [FRAUD SONUCU: bir cümle.] We integrate the models and an ``unusual application'' warning into an interactive Streamlit decision-support application.
+\end{abstract}
+
+\begin{IEEEkeywords}
+credit risk, fraud detection, anomaly detection, Isolation Forest, hybrid learning, cost-sensitive classification
+\end{IEEEkeywords}
+
+\section{Introduction}
+Banks lose money in two different ways: lending to applicants who later default, and approving fraudulent card transactions. Both problems are highly imbalanced, both have asymmetric error costs, and both are typically addressed by supervised classifiers trained on past labels~\cite{baesens2003,dalpozzolo2015}. Labels, however, only describe patterns that have already been observed. Unsupervised anomaly detectors such as Isolation Forest~\cite{liu2008} instead ask whether a record looks like the rest of the population, independently of the label.
+
+This paper asks a practical question: \emph{does this unsupervised signal add value to supervised credit-risk and fraud models, and if so, how should it be used?} We carry the anomaly-detection logic of fraud detection over to credit risk as an additional signal; we do not merge the two problems into one model, since no public dataset links the same customers' loan and card histories.
+
+Our contributions are:
+\begin{itemize}
+\item A leakage-free hybrid pipeline in which Isolation Forest scores and K-Means distances/cluster memberships are learned inside each cross-validation fold and appended to eight tuned classifiers, evaluated on two financial risk problems.
+\item Cost-sensitive threshold selection (missed default/fraud vs. false alarm) in addition to F1-optimal thresholds, with total cost reported.
+\item Statistical evaluation with bootstrap confidence intervals, paired hybrid--baseline differences and an ablation study (+IF, +K-Means, both).
+\item Evidence that the anomaly score adds little as a feature to strong learners but is a powerful stand-alone warning signal for credit applications, and a decision-support application that exposes it.
+\end{itemize}
+
+\section{Related Work}
+\textbf{Credit scoring.} Logistic regression remains the industry baseline; ensemble methods such as Random Forest and gradient boosting typically outperform it on benchmark datasets~\cite{lessmann2015}.
+\textbf{Fraud detection.} The ULB dataset~\cite{dalpozzolo2015} is a standard benchmark; because of extreme imbalance (0.17\%), precision--recall metrics are preferred over ROC-AUC~\cite{saito2015}.
+\textbf{Hybrid unsupervised--supervised learning.} Using cluster or outlier scores as features for supervised models has been proposed for intrusion and fraud detection~\cite{carcillo2021}. Our work evaluates this idea systematically on two financial problems, with statistical tests and cost-based decisions.
+[GEREKİRSE 2-3 KAYNAK DAHA EKLENEBİLİR.]
+
+\section{Datasets}
+\textbf{Give Me Some Credit} contains 150,000 applicants with ten features (age, income, debt ratio, revolving utilisation, counts of past delinquencies, open credit lines, real-estate loans, dependents) and the target \emph{SeriousDlqin2yrs} (6.68\% positive).
+\textbf{ULB Credit Card Fraud} contains 284,807 European card transactions with \emph{Time}, \emph{Amount} and 28 PCA-anonymised features V1--V28; 492 (0.17\%) are fraudulent.
+Each dataset is split into stratified 60/20/20 training, validation and test sets (seed 42). The test set is used once, for final reporting.
+
+\section{Methodology}
+\subsection{Preprocessing}
+All transformers are fitted on training data only. For credit data the delinquency codes 96/98 are treated as missing, missing values are imputed with training medians and features are clipped at the 99th percentile. For fraud data \emph{Amount} is log-transformed and \emph{Time} is converted to hour of day. All features are standardised. Mutual-information rankings are reported; all features are kept because both datasets have few features.
+
+\subsection{Hybrid Features}
+A \emph{HybridFeatureGenerator} appends to each record (i) the Isolation Forest score (200 trees) and (ii) the distance to the nearest K-Means centroid plus a one-hot cluster indicator. The number of clusters is chosen by the silhouette score over $k\in[2,10]$ ($k=2$ for both datasets). Because the generator is a step of the scikit-learn pipeline, it is re-fitted within every cross-validation fold, preventing leakage.
+
+\subsection{Classifiers and Imbalance}
+Eight classifiers are trained in a \emph{baseline} (original features) and a \emph{hybrid} variant. Class imbalance is handled with balanced class weights (LR, SVM, DT, RF), \texttt{scale\_pos\_weight} (XGBoost) and \texttt{is\_unbalance} (LightGBM). SVM, KNN and MLP are trained on a stratified subsample of at most 20,000 training rows that keeps all positives.
+
+\subsection{Hyperparameter Optimisation}
+Hyperparameters are tuned with Optuna (TPE sampler) using 3-fold stratified cross-validation and PR-AUC as the objective; 25 trials per model (10 for SVM, KNN, MLP) with a 10-minute budget, on a subsample of at most 50,000 training rows.
+
+\subsection{Cost-Sensitive Thresholds}
+Two thresholds are selected on the validation set: the F1-optimal threshold and the threshold minimising
+\begin{equation}
+C = C_{FN}\cdot FN + C_{FP}\cdot FP .
+\end{equation}
+For credit, $C_{FN}=5$ and $C_{FP}=1$; for fraud, $C_{FN}$ is the transaction amount and $C_{FP}=5$ (manual review cost).
+
+\subsection{Unusual-Application Signal}
+For credit we fit a separate Isolation Forest on preprocessed training applicants and flag an applicant as \emph{unusual} if its score is below the 2nd percentile of training scores. The flag does not change the model decision; it is shown as an additional warning.
+
+\subsection{Evaluation}
+We report F1, ROC-AUC, PR-AUC, precision, recall, error rate and total cost on the test set, with 95\% confidence intervals from 1,000 bootstrap resamples. Hybrid--baseline differences are tested with a paired bootstrap on the same resamples. An ablation on the two best hybrid models compares baseline, +IF, +K-Means and both.
+
+\section{Results}
+\subsection{Credit Risk}
+Table~\ref{tab:credit} shows test results at the cost-optimal threshold. Gradient boosting and Random Forest perform best (PR-AUC 0.392--0.396, ROC-AUC 0.863--0.865), with Logistic Regression close behind (0.386). The hybrid features change PR-AUC by at most $\pm$0.006 for these models. The paired bootstrap finds a significant difference only for SVM ($-0.049$, CI $[-0.063,-0.035]$) and MLP ($+0.006$, CI $[0.000,0.012]$); for F1 and total cost no difference is significant. The ablation (Fig.~\ref{fig:ablation}) confirms that neither IF nor K-Means features alone matter (RF: 0.393 / 0.394 / 0.394 / 0.395).
+
+\begin{table}[t]
+\caption{Credit test results at the cost-optimal threshold (B: baseline, H: hybrid)}
+\label{tab:credit}
+\centering\footnotesize
+\begin{tabular}{llcccc}
+\toprule
+Model & & PR-AUC & ROC-AUC & F1 & Cost \\
+\midrule
+LR & B & 0.386 & 0.857 & 0.417 & 6765 \\
+   & H & 0.387 & 0.857 & 0.414 & 6787 \\
+KNN & B & 0.364 & 0.853 & 0.407 & 6785 \\
+    & H & 0.363 & 0.854 & 0.411 & 6762 \\
+SVM & B & 0.346 & 0.855 & 0.405 & 6816 \\
+    & H & 0.297 & 0.845 & 0.419 & 6774 \\
+DT & B & 0.366 & 0.850 & 0.412 & 6688 \\
+   & H & 0.363 & 0.846 & 0.425 & 6638 \\
+RF & B & 0.392 & 0.864 & 0.434 & 6402 \\
+   & H & 0.395 & 0.863 & 0.427 & 6478 \\
+XGB & B & 0.395 & 0.865 & 0.433 & 6453 \\
+    & H & 0.394 & 0.865 & 0.428 & 6443 \\
+LGBM & B & 0.396 & 0.864 & 0.430 & 6435 \\
+     & H & 0.394 & 0.864 & 0.430 & 6444 \\
+MLP & B & 0.386 & 0.859 & 0.426 & 6553 \\
+    & H & 0.392 & 0.862 & 0.427 & 6560 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=\columnwidth]{pr_credit.png}
+\caption{Precision--recall curves of the three best credit models (dashed: baseline, solid: hybrid).}
+\label{fig:prcredit}
+\end{figure}
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=\columnwidth]{ablation_credit.png}
+\caption{Ablation of hybrid feature groups (credit, PR-AUC with 95\% CI).}
+\label{fig:ablation}
+\end{figure}
+
+\subsection{The Anomaly Score as a Stand-Alone Signal}
+Table~\ref{tab:flag} shows that the unsupervised flag, learned without labels, isolates a small high-risk group: 641 test applicants (2.1\%) are flagged and 50.1\% of them default, compared with 5.7\% of the rest and 6.7\% overall---a 7.5-fold risk.
+
+\begin{table}[t]
+\caption{Default rate of applicants flagged as unusual (credit test set)}
+\label{tab:flag}
+\centering\footnotesize
+\begin{tabular}{lcc}
+\toprule
+Group & $n$ & Default rate \\
+\midrule
+Flagged (IF score $<$ 2nd pct.) & 641 & 0.501 \\
+Not flagged & 29,359 & 0.057 \\
+All & 30,000 & 0.067 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\subsection{Fraud Detection}
+[FRAUD SONUÇLARI: tablo + 2-3 cümle. Koşu tamamlanınca doldurulacak.]
+
+\subsection{Cost-Sensitive Thresholds}
+[MALİYET-EŞİK ŞEKLİ (cost\_threshold\_credit/fraud.png) + F1 ve maliyet eşiğinin karşılaştırması.]
+
+\section{Decision-Support Application}
+The models are integrated into a Streamlit application with three tabs. \emph{Credit Application} takes the ten applicant features (income and dependents may be left empty), returns the default probability, an approve/reject decision at an adjustable threshold (cost- and F1-optimal thresholds marked), the anomaly score and, if applicable, an ``unusual application'' warning recommending manual review. \emph{Transaction Analysis} scores test-set or uploaded transactions and lists those above the threshold. \emph{Model Comparison} shows the metric tables, hybrid--baseline differences and figures. The application only loads stored models and never retrains.
+[EKRAN GÖRÜNTÜSÜ: figures/app\_credit.png]
+
+\section{Discussion and Limitations}
+Why do hybrid features add so little? Strong learners such as gradient boosting already partition the feature space finely enough to capture the regions that Isolation Forest marks as anomalous; the anomaly score is then largely redundant as a feature. Its value lies elsewhere: it is label-free, cheap and interpretable as ``this applicant is unlike others'', which makes it suitable as a separate warning channel, for example for synthetic-identity applications that labels may not yet cover. Limitations: the two problems use different datasets, so their interaction cannot be studied; ULB features are anonymised, limiting interpretation; SVM, KNN and MLP were trained on subsamples and tuning used a subsample for computational reasons; cost values are illustrative.
+
+\section{Conclusion}
+We evaluated unsupervised anomaly signals in eight supervised classifiers for credit risk and fraud detection with cost-sensitive thresholds and bootstrap statistics. As features, Isolation Forest and K-Means signals change performance of strong models only negligibly; as a stand-alone flag, the anomaly score identifies a small group of credit applicants with 7.5 times the default risk. We therefore recommend using anomaly detection alongside, not inside, supervised credit models. [FRAUD ile ilgili bir cümle.] Future work includes datasets that link loan and transaction histories of the same customers.
+
+\begin{thebibliography}{9}
+\bibitem{baesens2003} B. Baesens \emph{et al.}, ``Benchmarking state-of-the-art classification algorithms for credit scoring,'' \emph{J. Oper. Res. Soc.}, vol. 54, no. 6, pp. 627--635, 2003.
+\bibitem{lessmann2015} S. Lessmann, B. Baesens, H.-V. Seow, and L. C. Thomas, ``Benchmarking state-of-the-art classification algorithms for credit scoring: An update of research,'' \emph{Eur. J. Oper. Res.}, vol. 247, no. 1, pp. 124--136, 2015.
+\bibitem{dalpozzolo2015} A. Dal Pozzolo, O. Caelen, R. A. Johnson, and G. Bontempi, ``Calibrating probability with undersampling for unbalanced classification,'' in \emph{Proc. IEEE SSCI}, 2015, pp. 159--166.
+\bibitem{liu2008} F. T. Liu, K. M. Ting, and Z.-H. Zhou, ``Isolation forest,'' in \emph{Proc. IEEE ICDM}, 2008, pp. 413--422.
+\bibitem{saito2015} T. Saito and M. Rehmsmeier, ``The precision-recall plot is more informative than the ROC plot when evaluating binary classifiers on imbalanced datasets,'' \emph{PLoS ONE}, vol. 10, no. 3, e0118432, 2015.
+\bibitem{carcillo2021} F. Carcillo, Y.-A. Le Borgne, O. Caelen, Y. Kessaci, F. Oblé, and G. Bontempi, ``Combining unsupervised and supervised learning in credit card fraud detection,'' \emph{Inf. Sci.}, vol. 557, pp. 317--331, 2021.
+\end{thebibliography}
+
+\end{document}
