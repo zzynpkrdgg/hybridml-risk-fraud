@@ -1,0 +1,11 @@
+feature,mutual_info
+RevolvingUtilizationOfUnsecuredLines,0.03437636014067902
+NumberOfTimes90DaysLate,0.03401127022421613
+NumberOfTime30-59DaysPastDueNotWorse,0.029063431339512613
+NumberOfTime60-89DaysPastDueNotWorse,0.02342998665011553
+NumberOfDependents,0.0065129295367800655
+age,0.006247964411105533
+NumberOfOpenCreditLinesAndLoans,0.006073701841339263
+NumberRealEstateLoansOrLines,0.00565514047797544
+MonthlyIncome,0.004542568521508139
+DebtRatio,0.004413594808046151
