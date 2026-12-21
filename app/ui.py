@@ -88,7 +88,7 @@ def ablation_table(abl):
     t = abl.pivot(index="model", columns="variant", values="pr_auc").reindex(order)
     t = t[[v for v in ABLATION_VARIANTS if v in t.columns]].rename(columns=ABLATION_VARIANTS)
     t.index = [MODEL_NAMES.get(m, m) for m in t.index]
-    return t.rename_axis("Model").reset_index()
+    return t.rename_axis("Model").rename_axis(columns=None).reset_index()
 
 
 def table_height(n_rows):
