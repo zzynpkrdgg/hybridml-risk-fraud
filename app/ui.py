@@ -1,7 +1,7 @@
-"""Arayüz görünümü: kurumsal açık tema için CSS ve küçük HTML bileşenleri. Model mantığı içermez."""
+"""Arayüz görünümü: kurumsal koyu tema için CSS ve küçük HTML bileşenleri. Model mantığı içermez."""
 from html import escape
 
-NAVY = "#1F3A5F"
+ACCENT = "#4C8DD6"
 
 CSS = """
 <style>
@@ -11,44 +11,45 @@ CSS = """
 html, body, [class*="css"] {font-feature-settings: "tnum" 1;}
 h1, h2, h3 {letter-spacing: -0.01em;}
 
-.app-header {border-bottom: 1px solid #D9DEE5; padding: 0 0 14px 0; margin-bottom: 8px;}
-.app-header .eyebrow {font-size: 0.72rem; font-weight: 600; color: #5B6B80;}
-.app-header .title {font-size: 1.55rem; font-weight: 650; color: #1A2433; margin: 2px 0 2px 0;}
-.app-header .sub {font-size: 0.9rem; color: #5B6B80;}
+.app-header {border-bottom: 1px solid #263241; padding: 0 0 14px 0; margin-bottom: 8px;}
+.app-header .eyebrow {font-size: 0.72rem; font-weight: 600; color: #8A97A8;}
+.app-header .title {font-size: 1.55rem; font-weight: 650; color: #E6EBF2; margin: 2px 0 2px 0;}
+.app-header .sub {font-size: 0.9rem; color: #8A97A8;}
 
 .section-title {font-size: 0.85rem; font-weight: 600;
-                color: #5B6B80; margin: 18px 0 8px 0; padding-bottom: 6px; border-bottom: 1px solid #E6EAF0;}
+                color: #8A97A8; margin: 18px 0 8px 0; padding-bottom: 6px; border-bottom: 1px solid #1F2935;}
 
-[data-testid="stTabs"] [data-baseweb="tab-list"] {gap: 4px; border-bottom: 1px solid #D9DEE5;}
+[data-testid="stTabs"] [data-baseweb="tab-list"] {gap: 4px; border-bottom: 1px solid #263241;}
 [data-testid="stTabs"] [data-baseweb="tab"] {padding: 10px 18px; font-weight: 550;}
 [data-testid="stTabs"] [data-baseweb="tab"] p {font-size: 0.95rem;}
 
-[data-testid="stMetric"] {background: #FFFFFF; border: 1px solid #D9DEE5; border-left: 3px solid #1F3A5F;
+[data-testid="stMetric"] {background: #141C27; border: 1px solid #263241; border-left: 3px solid #4C8DD6;
                           border-radius: 4px; padding: 12px 16px;}
-[data-testid="stMetricLabel"] p {font-size: 0.85rem; font-weight: 600; color: #5B6B80;}
-[data-testid="stMetricValue"] {font-size: 1.6rem; font-weight: 600; color: #1A2433;}
+[data-testid="stMetricLabel"] p {font-size: 0.85rem; font-weight: 600; color: #8A97A8;}
+[data-testid="stMetricValue"] {font-size: 1.6rem; font-weight: 600; color: #E6EBF2;}
 
-[data-testid="stForm"] {border: 1px solid #D9DEE5; border-radius: 4px; padding: 18px 20px; background: #FFFFFF;}
-[data-testid="stSidebar"] {border-right: 1px solid #D9DEE5;}
-[data-testid="stSidebar"] .side-title {font-size: 0.85rem; font-weight: 600; color: #5B6B80;}
+[data-testid="stForm"] {border: 1px solid #263241; border-radius: 4px; padding: 18px 20px; background: #141C27;}
+[data-testid="stSidebar"] {border-right: 1px solid #263241;}
+[data-testid="stSidebar"] .side-title {font-size: 0.85rem; font-weight: 600; color: #8A97A8;}
 .stButton > button, [data-testid="stFormSubmitButton"] > button {border-radius: 4px; font-weight: 600; padding: 0.45rem 1.4rem;}
-[data-testid="stImageCaption"] {color: #5B6B80;}
+[data-testid="stImage"] img {border-radius: 4px; border: 1px solid #263241;}
+[data-testid="stImageCaption"] {color: #8A97A8;}
 
-.decision {border: 1px solid #D9DEE5; border-left: 3px solid #1F3A5F; border-radius: 4px; padding: 12px 16px; background: #FFFFFF;}
-.decision.ok {border-left-color: #1E6B3A;} .decision.no {border-left-color: #A12A2A;}
+.decision {border: 1px solid #263241; border-left: 3px solid #4C8DD6; border-radius: 4px; padding: 12px 16px; background: #141C27;}
+.decision.ok {border-left-color: #5CC98A;} .decision.no {border-left-color: #F08080;}
 .decision .row {display: flex; align-items: center; gap: 12px; margin-top: 6px;}
-.decision .lbl {font-size: 0.85rem; font-weight: 600; color: #5B6B80;}
+.decision .lbl {font-size: 0.85rem; font-weight: 600; color: #8A97A8;}
 .badge {display: inline-block; padding: 2px 12px; border-radius: 3px; font-weight: 700;
         font-size: 1.15rem; letter-spacing: 0.06em; line-height: 1.6;}
-.badge.ok {background: #E7F4EC; color: #1E6B3A; border: 1px solid #B9DEC6;}
-.badge.no {background: #FBEAEA; color: #A12A2A; border: 1px solid #EBC1C1;}
-.decision .note {font-size: 0.8rem; color: #5B6B80;}
+.badge.ok {background: #12301F; color: #5CC98A; border: 1px solid #1F5235;}
+.badge.no {background: #3A1618; color: #F08080; border: 1px solid #6A2A2D;}
+.decision .note {font-size: 0.8rem; color: #8A97A8;}
 
-.notice {border: 1px solid #E8D29A; border-left: 3px solid #B7862B; background: #FDF8EC; color: #5A4512;
+.notice {border: 1px solid #5C4A1F; border-left: 3px solid #D4A443; background: #241E10; color: #E8D7A8;
          border-radius: 4px; padding: 10px 14px; margin-top: 14px; font-size: 0.9rem;}
-.notice b {color: #4A380C;}
+.notice b {color: #F3E3B5;}
 .section-title .meta {float: right; text-transform: none; letter-spacing: 0; font-weight: 500;}
-.muted {color: #5B6B80; font-size: 0.85rem;}
+.muted {color: #8A97A8; font-size: 0.85rem;}
 </style>
 """
 
