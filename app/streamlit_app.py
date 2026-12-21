@@ -9,11 +9,15 @@ import pandas as pd
 import streamlit as st
 
 import config
+from app import ui
 from app.helpers import is_unusual, load_artifacts, score, validate_upload
 
 st.set_page_config(page_title="Hibrit Kredi Riski ve Fraud Tespiti", layout="wide")
-st.title("Hibrit Kredi Riski ve Fraud Tespiti")
-st.caption("Denetimsiz (Isolation Forest, K-Means) + denetimli modeller, maliyete duyarlı karar eşiği")
+st.markdown(ui.CSS, unsafe_allow_html=True)
+st.markdown(ui.header("Hibrit Kredi Riski ve Fraud Tespiti",
+                      "Denetimsiz (Isolation Forest, K-Means) ve denetimli modeller, maliyete duyarlı karar eşiği"),
+            unsafe_allow_html=True)
+st.sidebar.markdown('<div class="side-title">Model ayarları</div>', unsafe_allow_html=True)
 
 WARN = "Önce deneyleri çalıştırın: python -m src.run_experiments"
 LABELS = {"RevolvingUtilizationOfUnsecuredLines": "Kredi kartı limit kullanım oranı",
@@ -47,8 +51,10 @@ def pick_model(dataset, art, key):
 
 
 def threshold_slider(m, key):
-    st.caption(f"F1 eşiği: {m['thr_f1']:.2f} · Maliyet eşiği: {m['thr_cost']:.2f}")
-    return st.slider("Karar eşiği", 0.01, 0.99, float(m["thr_cost"]), 0.01, key=key)
+    thr = st.slider("Karar eşiği", 0.01, 0.99, float(m["thr_cost"]), 0.01, key=key,
+                    label_visibility="collapsed")
+    st.caption(f"Önerilen eşikler: maliyet {m['thr_cost']:.2f} (varsayılan), F1 {m['thr_f1']:.2f}")
+    return thr
 
 
 tab_credit, tab_fraud, tab_cmp = st.tabs(["Kredi Başvurusu", "İşlem Analizi", "Model Karşılaştırma"])
@@ -59,6 +65,7 @@ with tab_credit:
         st.warning(WARN)
     else:
         name, variant, m = pick_model("credit", art, "m_credit")
+        st.markdown(ui.section("Başvuru bilgileri"), unsafe_allow_html=True)
         with st.form("credit_form"):
             c1, c2 = st.columns(2)
             vals = {}
@@ -72,20 +79,24 @@ with tab_credit:
                         "NumberOfTime30-59DaysPastDueNotWorse", "NumberOfTime60-89DaysPastDueNotWorse",
                         "NumberOfTimes90DaysLate"]:
                 vals[col] = c2.number_input(LABELS[col], 0, 50, 8 if col == "NumberOfOpenCreditLinesAndLoans" else 0)
-            submitted = st.form_submit_button("Değerlendir")
+            submitted = st.form_submit_button("Değerlendir", type="primary")
+        st.markdown(ui.section("Karar eşiği"), unsafe_allow_html=True)
         thr = threshold_slider(m, "thr_credit")
         if submitted:
             X = pd.DataFrame([vals])[config.CREDIT_FEATURES].astype(float)
             s = score(m["pipeline"], X).iloc[0]
             reject = s["proba"] >= thr
+            st.markdown(ui.section("Değerlendirme sonucu", f"Model: {name} ({variant})"), unsafe_allow_html=True)
             a, b, c = st.columns(3)
             a.metric("Temerrüt riski", f"%{100 * s['proba']:.1f}")
-            b.metric("Karar", "RET" if reject else "ONAY")
+            b.markdown(ui.decision_card(reject, thr), unsafe_allow_html=True)
             c.metric("Anomali skoru (IF)", "—" if pd.isna(s["if_score"]) else f"{s['if_score']:.3f}",
                      help="Düşük skor = daha sıra dışı")
             if art["anomaly"] is not None and is_unusual(art["anomaly"], X)[0]:
-                st.warning(f"⚠ Olağandışı başvuru: Bu başvuru eğitimdeki başvuruların %{100 - config.ANOMALY_PERCENTILE}'"
-                           "inden daha sıra dışı. Kredi kararı değişmedi; manuel inceleme önerilir.")
+                st.markdown(ui.notice("Olağandışı başvuru.",
+                                      f"Bu başvuru eğitimdeki başvuruların %{100 - config.ANOMALY_PERCENTILE}'inden "
+                                      "daha sıra dışı. Kredi kararı değişmedi; manuel inceleme önerilir."),
+                            unsafe_allow_html=True)
 
 with tab_fraud:
     art = artifacts("fraud")
@@ -93,7 +104,9 @@ with tab_fraud:
         st.warning(WARN)
     else:
         name, variant, m = pick_model("fraud", art, "m_fraud")
+        st.markdown(ui.section("Karar eşiği"), unsafe_allow_html=True)
         thr = threshold_slider(m, "thr_fraud")
+        st.markdown(ui.section("Veri"), unsafe_allow_html=True)
         src = st.radio("Veri kaynağı", ["Test setinden örnek", "CSV yükle"], horizontal=True)
         X = None
         if src == "CSV yükle":
@@ -116,34 +129,54 @@ with tab_fraud:
             flagged = X.assign(fraud_olasiligi=s["proba"], if_skoru=s["if_score"])[s["proba"] >= thr]
             if art["test_pred"] is not None and src != "CSV yükle":
                 flagged = flagged.assign(gercek=art["test_pred"].loc[flagged.index, "y"])
-            a, b = st.columns(2)
-            a.metric("İncelenen işlem", len(X))
-            b.metric("İşaretlenen (eşik üstü)", len(flagged))
+            st.markdown(ui.section("Sonuç", f"Model: {name} ({variant})"), unsafe_allow_html=True)
+            a, b, c = st.columns(3)
+            a.metric("İncelenen işlem", f"{len(X):,}".replace(",", "."))
+            b.metric("İşaretlenen (eşik üstü)", f"{len(flagged):,}".replace(",", "."))
+            c.metric("İşaretlenme oranı", f"%{100 * len(flagged) / len(X):.2f}")
             st.dataframe(flagged.sort_values("fraud_olasiligi", ascending=False)
                          [[c for c in ["Amount", "fraud_olasiligi", "if_skoru", "gercek"] if c in flagged]],
-                         width="stretch")
+                         width="stretch",
+                         column_config={
+                             "Amount": st.column_config.NumberColumn("Tutar", format="%.2f"),
+                             "fraud_olasiligi": st.column_config.ProgressColumn("Fraud olasılığı", format="%.3f",
+                                                                                min_value=0.0, max_value=1.0),
+                             "if_skoru": st.column_config.NumberColumn("IF skoru", format="%.3f",
+                                                                       help="Düşük skor = daha sıra dışı"),
+                             "gercek": st.column_config.NumberColumn("Gerçek etiket", help="1 = fraud", format="%d")})
 
 with tab_cmp:
-    ds = st.radio("Veri seti", ["credit", "fraud"], format_func=lambda d: "Kredi" if d == "credit" else "Fraud",
+    col_ds, col_thr = st.columns(2)
+    ds = col_ds.radio("Veri seti", ["credit", "fraud"], format_func=lambda d: "Kredi" if d == "credit" else "Fraud",
                   horizontal=True)
     art = artifacts(ds)
     if art is None:
         st.warning(WARN)
     else:
-        ttype = st.radio("Eşik türü", ["cost", "f1"], format_func=lambda t: "Maliyet eşiği" if t == "cost" else "F1 eşiği",
+        ttype = col_thr.radio("Eşik türü", ["cost", "f1"], format_func=lambda t: "Maliyet eşiği" if t == "cost" else "F1 eşiği",
                          horizontal=True)
         cols = ["model", "variant", "f1", "roc_auc", "pr_auc", "precision", "recall", "error_rate", "total_cost"]
         mt = art["metrics"]
-        st.dataframe(mt[mt["threshold_type"] == ttype][cols].style.format(precision=3), width="stretch")
+        st.markdown(ui.section("Test seti metrikleri"), unsafe_allow_html=True)
+        shown = mt[mt["threshold_type"] == ttype][cols].rename(columns=ui.METRIC_COLUMNS)
+        st.dataframe(shown.style.format(precision=3), width="stretch", hide_index=True,
+                     height=ui.table_height(len(shown)))
         dfile = config.RESULTS_DIR / f"diff_{ds}.csv"
         if dfile.exists():
-            st.subheader("Hibrit − baseline farkı (%95 bootstrap GA)")
-            st.dataframe(pd.read_csv(dfile).style.format(precision=4), width="stretch")
+            st.markdown(ui.section("Hibrit − baseline farkı (%95 bootstrap GA)"), unsafe_allow_html=True)
+            diff = pd.read_csv(dfile).rename(columns=ui.DIFF_COLUMNS)
+            st.dataframe(diff.style.format(precision=4), width="stretch", hide_index=True,
+                         height=ui.table_height(len(diff)))
         if ds == "credit" and (config.RESULTS_DIR / "anomaly_flag_credit.csv").exists():
-            st.subheader("Olağandışı başvuru uyarısı: test setinde temerrüt oranı")
-            st.dataframe(pd.read_csv(config.RESULTS_DIR / "anomaly_flag_credit.csv"), width="stretch")
+            st.markdown(ui.section("Olağandışı başvuru uyarısı: test setinde temerrüt oranı"), unsafe_allow_html=True)
+            flag = pd.read_csv(config.RESULTS_DIR / "anomaly_flag_credit.csv")
+            flag["group"] = flag["group"].map(ui.ANOMALY_GROUPS).fillna(flag["group"])
+            st.dataframe(flag.rename(columns=ui.ANOMALY_COLUMNS).style.format(precision=3), width="stretch",
+                         hide_index=True)
         figs = [f for f in ["roc", "pr", "cost_threshold", "ablation", "kmeans_k"]
                 if (config.FIGURES_DIR / f"{f}_{ds}.png").exists()]
+        if figs:
+            st.markdown(ui.section("Grafikler"), unsafe_allow_html=True)
         for row in range(0, len(figs), 3):
             for c, f in zip(st.columns(3), figs[row:row + 3]):
-                c.image(str(config.FIGURES_DIR / f"{f}_{ds}.png"), caption=f)
+                c.image(str(config.FIGURES_DIR / f"{f}_{ds}.png"), caption=ui.FIGURE_NAMES.get(f, f))
