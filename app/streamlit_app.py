@@ -161,6 +161,13 @@ with tab_cmp:
         shown = mt[mt["threshold_type"] == ttype][cols].rename(columns=ui.METRIC_COLUMNS)
         st.dataframe(shown.style.format(precision=3), width="stretch", hide_index=True,
                      height=ui.table_height(len(shown)))
+        paper_figs = [(f, cap) for f, cap in ui.PAPER_FIGURES if (ui.PAPER_FIG_DIR / f).exists()]
+        if paper_figs:
+            st.markdown(ui.section("Makaledeki şekiller"), unsafe_allow_html=True)
+            for col, (f, cap) in zip(st.columns(len(paper_figs), gap="large"), paper_figs):
+                col.image(str(ui.PAPER_FIG_DIR / f), width="stretch")
+                col.caption(cap)
+
         dfile = config.RESULTS_DIR / f"diff_{ds}.csv"
         if dfile.exists():
             st.markdown(ui.section("Hibrit − baseline farkı (%95 bootstrap GA)"), unsafe_allow_html=True)
@@ -173,10 +180,17 @@ with tab_cmp:
             flag["group"] = flag["group"].map(ui.ANOMALY_GROUPS).fillna(flag["group"])
             st.dataframe(flag.rename(columns=ui.ANOMALY_COLUMNS).style.format(precision=3), width="stretch",
                          hide_index=True)
-        figs = [f for f in ["roc", "pr", "cost_threshold", "ablation", "kmeans_k"]
-                if (config.FIGURES_DIR / f"{f}_{ds}.png").exists()]
+        abl_file = config.RESULTS_DIR / f"ablation_{ds}.csv"
+        if abl_file.exists():
+            st.markdown(ui.section("Tablo V · Denetimsiz öznitelik gruplarının ablasyonu (test PR-AUC)"),
+                        unsafe_allow_html=True)
+            abl = ui.ablation_table(pd.read_csv(abl_file))
+            st.dataframe(abl.style.format(precision=3), width="stretch", hide_index=True)
+            st.caption("+IF: yalnızca Isolation Forest skoru; +K-Means: yalnızca merkez uzaklığı ve küme; "
+                       "+İkisi: hibrit varyant.")
+
+        figs = [f for f in ["roc", "cost_threshold", "kmeans_k"] if (config.FIGURES_DIR / f"{f}_{ds}.png").exists()]
         if figs:
-            st.markdown(ui.section("Grafikler"), unsafe_allow_html=True)
-        for row in range(0, len(figs), 3):
-            for c, f in zip(st.columns(3), figs[row:row + 3]):
-                c.image(str(config.FIGURES_DIR / f"{f}_{ds}.png"), caption=ui.FIGURE_NAMES.get(f, f))
+            with st.expander("Ek tanı grafikleri (makalede yer almaz)"):
+                for c, f in zip(st.columns(len(figs)), figs):
+                    c.image(str(config.FIGURES_DIR / f"{f}_{ds}.png"), caption=ui.FIGURE_NAMES.get(f, f))

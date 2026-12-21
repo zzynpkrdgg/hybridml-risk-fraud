@@ -1,5 +1,8 @@
 """Arayüz görünümü: kurumsal koyu tema için CSS ve küçük HTML bileşenleri. Model mantığı içermez."""
 from html import escape
+from pathlib import Path
+
+import pandas as pd
 
 ACCENT = "#4C8DD6"
 
@@ -53,6 +56,18 @@ h1, h2, h3 {letter-spacing: -0.01em;}
 </style>
 """
 
+PAPER_FIG_DIR = Path(__file__).resolve().parents[1] / "paper" / "sekiller"
+PAPER_FIGURES = [
+    ("pipeline_tr.png", "Şekil 1. İşlem hattı. Kesikli çerçeve içindeki adımlar yalnızca eğitim verisiyle öğrenilir. "
+                        "Gri Isolation Forest ve K-Means kolu temel varyantta yer almaz."),
+    ("pr_tr.png", "Şekil 2. Her veri setindeki en iyi üç modelin test kümesindeki kesinlik–duyarlılık eğrileri. "
+                  "İşaretsiz çizgiler: temel; boş daireli çizgiler: hibrit."),
+]
+
+ABLATION_VARIANTS = {"baseline": "Temel", "+if": "+IF", "+km": "+K-Means", "+both": "+İkisi"}
+MODEL_NAMES = {"logreg": "LR", "rf": "RF", "xgb": "XGB", "lgbm": "LGBM", "knn": "KNN", "svm": "SVM", "dtree": "DT",
+               "mlp": "MLP"}
+
 FIGURE_NAMES = {"roc": "ROC eğrisi", "pr": "Kesinlik-duyarlılık eğrisi", "cost_threshold": "Eşiğe göre toplam maliyet",
                 "ablation": "Ablasyon: hibrit bileşenleri", "kmeans_k": "K-Means küme sayısı seçimi"}
 
@@ -65,6 +80,15 @@ DIFF_COLUMNS = {"model": "Model", "metric": "Metrik", "diff": "Fark", "lo": "Alt
 
 ANOMALY_COLUMNS = {"group": "Grup", "n": "Başvuru sayısı", "default_rate": "Temerrüt oranı"}
 ANOMALY_GROUPS = {"flagged": "Olağandışı işaretlenen", "not_flagged": "İşaretlenmeyen", "all": "Tümü"}
+
+
+def ablation_table(abl):
+    """results/ablation_*.csv -> makaledeki Tablo V düzeni (satır: model, sütun: varyant)."""
+    order = list(dict.fromkeys(abl["model"]))
+    t = abl.pivot(index="model", columns="variant", values="pr_auc").reindex(order)
+    t = t[[v for v in ABLATION_VARIANTS if v in t.columns]].rename(columns=ABLATION_VARIANTS)
+    t.index = [MODEL_NAMES.get(m, m) for m in t.index]
+    return t.rename_axis("Model").reset_index()
 
 
 def table_height(n_rows):
